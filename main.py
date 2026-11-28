@@ -1417,7 +1417,7 @@ async def _hex_name_autocomplete(interaction: discord.Interaction, current: str)
 
 
 @bot.tree.command(name="hex", description="Zoom in on a specific Foxhole hex with live towns, tiers, hold times, and neighbor navigation.")
-@app_commands.describe(name="Name of the hex (e.g., Dead Lands, Farranac Coast).")
+@app_commands.describe(name="Name of the hex (e.g., Deadlands, Farranac Coast).")
 @app_commands.autocomplete(name=_hex_name_autocomplete)
 async def hex_cmd(interaction: discord.Interaction, name: str):
     resolved = _resolve_hex_name(name)

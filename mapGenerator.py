@@ -553,23 +553,72 @@ def generate_single_hex(
             draw.ellipse((bx - r, by - r, bx + r, by + r), fill=fill, outline="black")
 
     if show_town_labels:
-        # Zoomed /hex view: draw major town labels inside, and place hex title ABOVE the hex
+        # Zoomed /hex view: smaller crisp labels with lighter contour + overlap avoidance; hex title ABOVE the hex
         static_mem = foxhole_client.get_static_data()
         text_items = static_mem.get(map_name, {}).get("mapTextItems", []) if static_mem else []
-        town_font = _load_font(max(13, int(14 * scale / 2.2)))
-        for t_item in text_items:
-            if t_item.get("mapMarkerType") == "Major" and t_item.get("x") is not None and t_item.get("y") is not None:
-                tx = t_item["x"] * w
-                ty = t_item["y"] * h - int(10 * scale / 2.0)
-                draw.text(
-                    (tx, ty),
-                    t_item["text"],
-                    font=town_font,
-                    anchor="mb",
-                    fill="white",
-                    stroke_width=2,
-                    stroke_fill="black",
-                )
+        town_font = _load_font(max(10, int(11 * scale / 2.2)))
+        major_items = [
+            t for t in text_items
+            if t.get("mapMarkerType") == "Major" and t.get("x") is not None and t.get("y") is not None
+        ]
+        # Place top-to-bottom for deterministic, clean spacing
+        major_items.sort(key=lambda t: (t["y"], t["x"]))
+
+        placed_boxes = []
+        base_offset = max(7, int(8 * scale / 2.2))
+        nudge_step = max(12, int(14 * scale / 2.2))
+
+        def _overlaps(box):
+            x0, y0, x1, y1 = box
+            for px0, py0, px1, py1 in placed_boxes:
+                if x0 < px1 + 3 and x1 + 3 > px0 and y0 < py1 + 2 and y1 + 2 > py0:
+                    return True
+            return False
+
+        for t_item in major_items:
+            label = t_item["text"]
+            cx = t_item["x"] * w
+            cy = t_item["y"] * h
+
+            # Candidate placements: above dot, below dot, higher above, lower below
+            candidates = [
+                (cx, cy - base_offset, "mb"),
+                (cx, cy + base_offset, "mt"),
+                (cx, cy - base_offset - nudge_step, "mb"),
+                (cx, cy + base_offset + nudge_step, "mt"),
+            ]
+
+            chosen = candidates[0]
+            chosen_box = None
+            for tx, ty, anchor in candidates:
+                bbox = draw.textbbox((tx, ty), label, font=town_font, anchor=anchor, stroke_width=1)
+                # Keep label horizontally within canvas bounds
+                bw = bbox[2] - bbox[0]
+                if bbox[0] < 8:
+                    tx += 8 - bbox[0]
+                    bbox = draw.textbbox((tx, ty), label, font=town_font, anchor=anchor, stroke_width=1)
+                elif bbox[2] > w - 8:
+                    tx -= bbox[2] - (w - 8)
+                    bbox = draw.textbbox((tx, ty), label, font=town_font, anchor=anchor, stroke_width=1)
+                if not _overlaps(bbox):
+                    chosen = (tx, ty, anchor)
+                    chosen_box = bbox
+                    break
+
+            if chosen_box is None:
+                tx, ty, anchor = chosen
+                chosen_box = draw.textbbox((tx, ty), label, font=town_font, anchor=anchor, stroke_width=1)
+
+            placed_boxes.append(chosen_box)
+            draw.text(
+                (chosen[0], chosen[1]),
+                label,
+                font=town_font,
+                anchor=chosen[2],
+                fill="white",
+                stroke_width=1,
+                stroke_fill="black",
+            )
 
         img.putalpha(mask)
 
@@ -578,14 +627,14 @@ def generate_single_hex(
         framed = Image.new("RGBA", (w, h + header_h), (0, 0, 0, 0))
         framed.alpha_composite(img, (0, header_h))
         header_draw = ImageDraw.Draw(framed)
-        title_font = _load_font(max(28, int(34 * scale / 2.4)))
+        title_font = _load_font(max(26, int(32 * scale / 2.4)))
         header_draw.text(
             (w / 2, header_h / 2),
             foxhole_client.clean_map_name(map_name).upper(),
             font=title_font,
             anchor="mm",
             fill="white",
-            stroke_width=3,
+            stroke_width=2,
             stroke_fill="black",
         )
         img = framed

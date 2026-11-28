@@ -383,7 +383,15 @@ def get_war_info(shard=1):
     return None
 
 
+CLEAN_NAME_OVERRIDES = {
+    "DeadLandsHex": "Deadlands",
+    "DeadLands": "Deadlands",
+}
+
+
 def clean_map_name(map_name):
+    if map_name in CLEAN_NAME_OVERRIDES:
+        return CLEAN_NAME_OVERRIDES[map_name]
     if map_name.endswith("Hex"):
         map_name = map_name[:-3]
     return re.sub(r"(?<!^)(?=[A-Z])", " ", map_name)
