@@ -1,62 +1,88 @@
-import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
-import sys
+import requests
 
-CACHE_FILE = "static_data_cache.json"
+from bot_logger import get_logger
+
+logger = get_logger("staticManager")
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CACHE_FILE = os.path.join(BASE_DIR, "static_data_cache.json")
 API_URL = "https://war-service-live.foxholeservices.com/api"
+HEADERS = {"User-Agent": "FoxholeWarBot/4.0 From .colibri"}
+REQUEST_TIMEOUT = 10
+MAX_WORKERS = 8
+
+_SESSION = requests.Session()
+_SESSION.headers.update(HEADERS)
+
 
 def fetch_map_names():
-    """
-    get all HEXs names
-    """
+    """Fetch all hex names from the Foxhole API."""
     try:
-        response = requests.get(f"{API_URL}/worldconquest/maps")
+        response = _SESSION.get(f"{API_URL}/worldconquest/maps", timeout=REQUEST_TIMEOUT)
         if response.status_code == 200:
             return response.json()
-    except Exception as e:
-        print(f"Error occured when fetching map names : {e}")
+    except requests.RequestException as e:
+        logger.error("Error occurred when fetching map names: %s", e)
     return []
 
+
+def _fetch_single_static(map_name):
+    try:
+        res = _SESSION.get(f"{API_URL}/worldconquest/maps/{map_name}/static", timeout=REQUEST_TIMEOUT)
+        if res.status_code == 200:
+            data = res.json()
+            # Keep only 'mapTextItems' (town/location names) to keep the cache small
+            return map_name, {"mapTextItems": data.get("mapTextItems", [])}
+    except requests.RequestException as e:
+        logger.warning("Impossible to load %s: %s", map_name, e)
+    return map_name, None
+
+
 def download_and_save_static_data():
-    """
-    Download ALL static data
-    """
-    print("Downloading static data..")
-    
-    map_names = fetch_map_names()
+    """Download all static map text data concurrently and save it atomically."""
+    logger.info("Downloading static data...")
+
+    map_names = [m for m in fetch_map_names() if m not in ("HomeRegionC", "HomeRegionW")]
+    if not map_names:
+        logger.warning("No map names returned; skipping static data cache write.")
+        return {}
+
     full_static_data = {}
-
     total = len(map_names)
-    for i, map_name in enumerate(map_names):
-        print(f"[{i+1}/{total}] Downloading {map_name}...")
-        
-        try:
-            # On appelle l'API Static pour chaque map
-            res = requests.get(f"{API_URL}/worldconquest/maps/{map_name}/static")
-            if res.status_code == 200:
-                data = res.json()
-                
-                # OPTIMISATION : On ne garde QUE 'mapTextItems' (les noms).
-                # Le reste (arbres, routes...) est inutile pour ton bot et pèse lourd.
-                full_static_data[map_name] = {
-                    "mapTextItems": data.get("mapTextItems", [])
-                }
-        except Exception as e:
-            print(f"Impossible to load {map_name}: {e}")
 
-    # Sauvegarde dans le fichier JSON
-    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        futures = {executor.submit(_fetch_single_static, name): name for name in map_names}
+        for i, future in enumerate(as_completed(futures), start=1):
+            map_name, payload = future.result()
+            if payload is not None:
+                full_static_data[map_name] = payload
+                logger.info("[%d/%d] Downloaded %s", i, total, map_name)
+
+    if not full_static_data:
+        logger.error("Failed to download any static data.")
+        return {}
+
+    tmp_path = f"{CACHE_FILE}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(full_static_data, f, ensure_ascii=False)
-    
-    print(f"Static data saved {CACHE_FILE}")
+    os.replace(tmp_path, CACHE_FILE)
+
+    logger.info("Static data saved to %s (%d hexes).", CACHE_FILE, len(full_static_data))
     return full_static_data
 
+
 def load_static_data():
-    """Load static data from json, or create them if not existing."""
+    """Load static data from JSON cache, or download it if missing/corrupted."""
     if os.path.exists(CACHE_FILE):
-        print("Loading data or creating them...")
-        with open(CACHE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    else:
-        return download_and_save_static_data()
+        logger.info("Loading static data from cache...")
+        try:
+            with open(CACHE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if data:
+                return data
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("Static cache corrupted (%s), re-downloading...", e)
+    return download_and_save_static_data()

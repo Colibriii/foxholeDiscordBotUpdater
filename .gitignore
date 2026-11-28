@@ -1,2 +1,34 @@
+# Secrets & environment
 .env
-__pycache__
+
+# Python environments & cache
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Runtime logs & generated frames/archives/terrain cache
+logs/
+*.log
+map_frames/
+map_terrain/
+war_frames/
+war_archive/
+*.tmp
+
+# Runtime state, subscriptions & caches
+channels.json
+channels-3.json
+static_data_cache.json
+war_state.json
+war_state-3.json
+war_memory.json
+latest_reports.json
+
+# Generated maps & test images (pfp.jpg stays tracked)
+world_map_hex.png
+world_map_hex-3.png
+world_map_daily.png
+world_map_daily_timelapse.gif
+*_hex.png
+test_*.png

@@ -1,14 +1,14 @@
 import requests
 
-# Test which servers are UP (Able, charlie, baker)
+# Test which servers are UP (LIVE; Baker and Charlie commented out)
 urls_to_test = [
-    ("ABLE", "https://war-service-live.foxholeservices.com/api/worldconquest/war"),
-    ("BAKER", "https://war-service-live-2.foxholeservices.com/api/worldconquest/war"),
-    ("CHARLIE", "https://war-service-live-3.foxholeservices.com/api/worldconquest/war"),
+    ("LIVE", "https://war-service-live.foxholeservices.com/api/worldconquest/war"),
+    # ("BAKER", "https://war-service-live-2.foxholeservices.com/api/worldconquest/war"),
+    # ("CHARLIE", "https://war-service-live-3.foxholeservices.com/api/worldconquest/war"),
 ]
 
-headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+HEADERS = {
+    "User-Agent": "FoxholeWarBot/3.0 From .colibri"
 }
 
 print("Starting Diagnostic.")
@@ -16,13 +16,17 @@ print("Starting Diagnostic.")
 for name, url in urls_to_test:
     print(f"Testing {name}...")
     try:
-        response = requests.get(url, headers=headers, timeout=10)
+        response = requests.get(url, headers=HEADERS, timeout=10)
         print(f"   Status: {response.status_code}")
         if response.status_code == 200:
-            print("   Succes, this one is responding.")
-            print(f"   Answer (extract): {str(response.json())}...")
+            data = response.json()
+            print("   Success, this shard is responding.")
+            print(
+                f"   War #{data.get('warNumber')} | Winner: {data.get('winner')} "
+                f"| Required VPs: {data.get('requiredVictoryTowns')}"
+            )
         else:
             print("   Failed to get an answer.")
-    except Exception as e:
+    except requests.RequestException as e:
         print(f"   Failed to connect : {e}")
     print("-" * 30)
