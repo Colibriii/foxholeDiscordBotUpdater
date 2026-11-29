@@ -3,6 +3,7 @@ import datetime
 import io
 import json
 import os
+import unicodedata
 from typing import Literal, Optional
 
 import discord
@@ -1394,22 +1395,32 @@ async def remove_display(interaction: discord.Interaction):
         )
 
 
+def _strip_accents(text):
+    return "".join(
+        ch for ch in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(ch)
+    ).lower().strip()
+
+
 def _resolve_hex_name(name):
     if name in foxhole_client.WORLD_GRID:
         return name
-    q = name.lower().strip()
+    q = _strip_accents(name)
     for m in foxhole_client.WORLD_GRID:
-        if foxhole_client.clean_map_name(m).lower() == q or m.lower() == q:
+        clean_norm = _strip_accents(foxhole_client.clean_map_name(m))
+        clean_no_the = clean_norm[4:] if clean_norm.startswith("the ") else clean_norm
+        if q in (clean_norm, clean_no_the, m.lower()):
             return m
     return None
 
 
 async def _hex_name_autocomplete(interaction: discord.Interaction, current: str):
-    q = current.lower().strip()
+    q = _strip_accents(current)
     matches = []
-    for map_name in sorted(foxhole_client.WORLD_GRID.keys()):
+    for map_name in sorted(foxhole_client.WORLD_GRID.keys(), key=lambda m: _strip_accents(foxhole_client.clean_map_name(m))):
         clean = foxhole_client.clean_map_name(map_name)
-        if not q or q in clean.lower() or q in map_name.lower():
+        clean_norm = _strip_accents(clean)
+        if not q or q in clean_norm or q in map_name.lower():
             matches.append(app_commands.Choice(name=clean, value=map_name))
         if len(matches) >= 25:
             break

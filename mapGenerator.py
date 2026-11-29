@@ -411,7 +411,17 @@ def _draw_nuke_marker(draw, cx, cy, r):
     draw.line((cx - cross, cy + cross, cx + cross, cy - cross), fill="black", width=2)
 
 
+_HEX_INITIALS_OVERRIDES = {
+    "MooringCountyHex": "MO",
+    "OarbreakerHex": "OI",
+    "DeadLandsHex": "DL",
+    "LinnMercyHex": "LM",
+}
+
+
 def _hex_initials(map_name):
+    if map_name in _HEX_INITIALS_OVERRIDES:
+        return _HEX_INITIALS_OVERRIDES[map_name]
     clean_name = map_name.replace("Hex", "")
     initials = "".join(c for c in clean_name if c.isupper())
     if len(initials) == 1 and len(clean_name) > 1:

@@ -383,15 +383,67 @@ def get_war_info(shard=1):
     return None
 
 
-CLEAN_NAME_OVERRIDES = {
+HEX_DISPLAY_NAMES = {
+    "OlavisWakeHex": "Olavis Wake",
+    "PariPeakHex": "Pari Peak",
+    "PalantineBermHex": "Palantine Berm",
+    "OarbreakerHex": "Oarbreaker Isles",
+    "KuuraStrandHex": "Kuura Strand",
+    "GutterHex": "The Gutter",
+    "FishermansRowHex": "Fishermans Row",
+    "StemaLandingHex": "Stema Landing",
+    "NevishLineHex": "Nevish Line",
+    "FarranacCoastHex": "Farranac Coast",
+    "WestgateHex": "Westgate",
+    "OriginHex": "Origin",
+    "CallumsCapeHex": "Callums Cape",
+    "StonecradleHex": "Stonecradle",
+    "KingsCageHex": "Kings Cage",
+    "SableportHex": "Sableport",
+    "AshFieldsHex": "Ash Fields",
+    "SpeakingWoodsHex": "Speaking Woods",
+    "MooringCountyHex": "The Moors",
+    "LinnMercyHex": "The Linn of Mercy",
+    "LochMorHex": "Loch Mór",
+    "HeartlandsHex": "The Heartlands",
+    "RedRiverHex": "Red River",
+    "BasinSionnachHex": "Basin Sionnach",
+    "ReachingTrailHex": "Reaching Trail",
+    "CallahansPassageHex": "Callahans Passage",
     "DeadLandsHex": "Deadlands",
     "DeadLands": "Deadlands",
+    "UmbralWildwoodHex": "Umbral Wildwood",
+    "GreatMarchHex": "Great March",
+    "KalokaiHex": "Kalokai",
+    "HowlCountyHex": "Howl County",
+    "ViperPitHex": "Viper Pit",
+    "MarbanHollow": "Marban Hollow",
+    "DrownedValeHex": "The Drowned Vale",
+    "ShackledChasmHex": "Shackled Chasm",
+    "AcrithiaHex": "Acrithia",
+    "ClansheadValleyHex": "Clanshead Valley",
+    "WeatheredExpanseHex": "Weathered Expanse",
+    "ClahstraHex": "The Clahstra",
+    "AllodsBightHex": "Allods Bight",
+    "TerminusHex": "Terminus",
+    "MorgensCrossingHex": "Morgens Crossing",
+    "StlicanShelfHex": "Stlican Shelf",
+    "EndlessShoreHex": "Endless Shore",
+    "ReaversPassHex": "Reavers Pass",
+    "GodcroftsHex": "Godcrofts",
+    "TempestIslandHex": "Tempest Island",
+    "WrestaHex": "Wresta",
+    "OnyxHex": "Onyx",
+    "LykosIsleHex": "Lykos Isle",
+    "TheFingersHex": "The Fingers",
+    "TyrantFoothillsHex": "Tyrant Foothills",
+    "PipersEnclaveHex": "Pipers Enclave",
 }
 
 
 def clean_map_name(map_name):
-    if map_name in CLEAN_NAME_OVERRIDES:
-        return CLEAN_NAME_OVERRIDES[map_name]
+    if map_name in HEX_DISPLAY_NAMES:
+        return HEX_DISPLAY_NAMES[map_name]
     if map_name.endswith("Hex"):
         map_name = map_name[:-3]
     return re.sub(r"(?<!^)(?=[A-Z])", " ", map_name)
@@ -559,7 +611,8 @@ def _ensure_structure_memory(memory, map_name, key, struct, now_ts, war_start_se
         }
         memory["structures"][struct_id] = entry
     else:
-        # Keep logistical flags & tier refreshed from live dynamic data
+        # Keep location name, logistical flags & tier refreshed from live dynamic data
+        entry["location"] = _location_from_key(map_name, key)
         if "type" in struct:
             entry["type"] = struct["type"]
         for flag in ("has_mpf", "has_refinery", "has_factory", "has_seaport"):
